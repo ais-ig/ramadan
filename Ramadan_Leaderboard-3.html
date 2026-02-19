@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>جدول المحاسبة — Ramadan Tracker</title>
+  <meta name="description" content="Al-Rowad International Schools — Ramadan Daily Accountability Tracker & Leaderboard">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌙</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Sans+Arabic:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    
+    :root {
+      --ais-blue: #1D5394;
+      --ais-gold: #FFDD71;
+      --ais-dark: #0a1628;
+      --ais-gray: #B7B7B7;
+    }
+    
+    body { font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif; }
+    body[dir="rtl"] { font-family: 'Noto Sans Arabic', 'Plus Jakarta Sans', sans-serif; }
+    .font-amiri { font-family: 'Amiri', serif; }
+    .font-arabic { font-family: 'Noto Sans Arabic', sans-serif; }
+    
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    @keyframes pulse-slow { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
+    .animate-pulse-slow { animation: pulse-slow 2s ease-in-out infinite; }
+    
+    @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+    .animate-shimmer {
+      background: linear-gradient(90deg, transparent 25%, rgba(255,221,113,0.1) 50%, transparent 75%);
+      background-size: 200% 100%;
+      animation: shimmer 3s ease-in-out infinite;
+    }
+    
+    @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    .animate-float { animation: float 3s ease-in-out infinite; }
+    
+    /* Islamic geometric pattern */
+    .islamic-pattern {
+      background-image: 
+        repeating-conic-gradient(from 0deg at 50% 50%, transparent 0deg, transparent 45deg, rgba(255,221,113,0.04) 45deg, rgba(255,221,113,0.04) 46deg, transparent 46deg);
+      background-size: 60px 60px;
+    }
+    
+    /* Stars */
+    .stars-bg {
+      background-image: 
+        radial-gradient(1px 1px at 10% 15%, rgba(255,221,113,0.6) 50%, transparent 50%),
+        radial-gradient(1.5px 1.5px at 25% 8%, rgba(255,221,113,0.4) 50%, transparent 50%),
+        radial-gradient(1px 1px at 45% 20%, rgba(255,221,113,0.5) 50%, transparent 50%),
+        radial-gradient(2px 2px at 60% 5%, rgba(255,221,113,0.3) 50%, transparent 50%),
+        radial-gradient(1px 1px at 75% 18%, rgba(255,221,113,0.5) 50%, transparent 50%),
+        radial-gradient(1.5px 1.5px at 90% 10%, rgba(255,221,113,0.4) 50%, transparent 50%);
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+    
+    // ═══════════════════════════════════════════
+    //  CONFIGURATION
+    // ═══════════════════════════════════════════
+    const CONFIG = {
+      // IMPORTANT: Replace with your deployed Apps Script URL
+      API_URL: "https://script.google.com/macros/s/AKfycbyi2YpvBa9sRU8FNegrjbY7veB5j-3COBUHoLLQJNGf23K-sgG0ck3Umltar-U2ZRGE/exec",
+      FORM_URL: "",
+      MAX_DAILY_POINTS: 114,
+      WEEKS: [
+        { num: 1, start: '2026-02-18', end: '2026-02-26', days: 9 },
+        { num: 2, start: '2026-02-27', end: '2026-03-05', days: 7 },
+        { num: 3, start: '2026-03-06', end: '2026-03-12', days: 7 },
+        { num: 4, start: '2026-03-13', end: '2026-03-19', days: 7 },
+      ],
+    };
+    
+    // Demo data for testing (remove when API is live)
+    const DEMO_DATA = {
+      students: [
+        { id: 'S221485', name: 'أحمد محمد الفارسي', grade: '10', section: 'A', totalPoints: 342, submissions: 3, weeks: {1: 342}, fajrCount: 3, qiyamCount: 3, fullJuzCount: 1 },
+        { id: 'S220764', name: 'عمر خالد السعيد', grade: '11', section: 'B', totalPoints: 318, submissions: 3, weeks: {1: 318}, fajrCount: 3, qiyamCount: 2, fullJuzCount: 2 },
+        { id: 'S210648', name: 'يوسف إبراهيم العلي', grade: '9', section: 'A', totalPoints: 295, submissions: 3, weeks: {1: 295}, fajrCount: 2, qiyamCount: 3, fullJuzCount: 1 },
+        { id: 'S151287', name: 'محمد عبدالله الراشد', grade: '12', section: 'A', totalPoints: 280, submissions: 3, weeks: {1: 280}, fajrCount: 3, qiyamCount: 2, fullJuzCount: 0 },
+        { id: 'S250555', name: 'سعد فهد المنصور', grade: '10', section: 'B', totalPoints: 265, submissions: 3, weeks: {1: 265}, fajrCount: 2, qiyamCount: 2, fullJuzCount: 1 },
+        { id: 'S240450', name: 'خالد ناصر الدوسري', grade: '9', section: 'C', totalPoints: 248, submissions: 3, weeks: {1: 248}, fajrCount: 3, qiyamCount: 1, fullJuzCount: 0 },
+        { id: 'S220531', name: 'عبدالرحمن سلطان العتيبي', grade: '11', section: 'A', totalPoints: 230, submissions: 3, weeks: {1: 230}, fajrCount: 2, qiyamCount: 2, fullJuzCount: 1 },
+        { id: 'S250433', name: 'فيصل سعود الحربي', grade: '10', section: 'A', totalPoints: 215, submissions: 2, weeks: {1: 215}, fajrCount: 2, qiyamCount: 2, fullJuzCount: 0 },
+        { id: 'S221435', name: 'تركي عبدالعزيز الشمري', grade: '12', section: 'B', totalPoints: 198, submissions: 2, weeks: {1: 198}, fajrCount: 2, qiyamCount: 1, fullJuzCount: 1 },
+        { id: 'S220018', name: 'ماجد حسن القحطاني', grade: '9', section: 'B', totalPoints: 175, submissions: 2, weeks: {1: 175}, fajrCount: 1, qiyamCount: 2, fullJuzCount: 0 },
+        { id: 'S140005', name: 'نايف محمد الغامدي', grade: '11', section: 'C', totalPoints: 160, submissions: 2, weeks: {1: 160}, fajrCount: 2, qiyamCount: 1, fullJuzCount: 0 },
+        { id: 'S210696', name: 'بندر سالم الزهراني', grade: '10', section: 'C', totalPoints: 142, submissions: 2, weeks: {1: 142}, fajrCount: 1, qiyamCount: 1, fullJuzCount: 1 },
+      ].map((s, i) => ({ ...s, rank: i + 1 })),
+      grades: [
+        { name: '10A', points: 557, students: 2 },
+        { name: '11B', points: 318, students: 1 },
+        { name: '9A', points: 295, students: 1 },
+        { name: '12A', points: 280, students: 1 },
+        { name: '10B', points: 265, students: 1 },
+        { name: '9C', points: 248, students: 1 },
+        { name: '11A', points: 230, students: 1 },
+        { name: '12B', points: 198, students: 1 },
+        { name: '9B', points: 175, students: 1 },
+        { name: '11C', points: 160, students: 1 },
+        { name: '10C', points: 142, students: 1 },
+      ],
+      stats: { points: 2868, participants: 12, submissions: 31 },
+      currentWeek: 1,
+      maxDailyPoints: 114,
+      lastUpdated: new Date().toISOString(),
+    };
+    
+    
+    // ═══════════════════════════════════════════
+    //  TRANSLATIONS
+    // ═══════════════════════════════════════════
+    const T = {
+      en: {
+        dir: 'ltr',
+        appTitle: 'Ramadan Tracker',
+        appSubtitle: 'Al-Rowad International Schools — British Section',
+        tabOverall: 'Overall',
+        tabWeekly: 'Weekly',
+        tabClasses: 'Classes',
+        tabAchievements: 'Achievements',
+        liveLabel: 'LIVE',
+        weekLabel: 'Week',
+        weekDates: ['Feb 18 – 26', 'Feb 27 – Mar 5', 'Mar 6 – 12', 'Mar 13 – 19'],
+        weekTitles: ['Opening Sprint', 'Building Momentum', 'Steady Climb', 'Grand Finale — Last 10 Nights'],
+        totalPoints: 'Total Points',
+        participants: 'Participants',
+        submissions: 'Submissions',
+        avgDaily: 'Avg / Day',
+        topPerformers: 'Top Performers',
+        fullRankings: 'Full Rankings',
+        pts: 'pts',
+        rank: 'Rank',
+        showAll: 'Show All',
+        showLess: 'Show Less',
+        submitEntry: 'Submit Today\'s Entry',
+        lastUpdated: 'Last updated',
+        loading: 'Loading Leaderboard...',
+        fetchingData: 'Fetching live data',
+        errorTitle: 'Something went wrong',
+        retry: 'Try Again',
+        classRankings: 'Class Rankings',
+        classStudents: 'students',
+        fajrChampions: 'Fajr Champions',
+        fajrDesc: 'Most consistent with Fajr prayer',
+        quranStars: 'Quran Stars',
+        quranDesc: 'Most full juz\' readings',
+        qiyamHeroes: 'Qiyam Heroes',
+        qiyamDesc: 'Most consistent with night prayers',
+        consistency: 'Consistency Kings',
+        consistencyDesc: 'Most days submitted',
+        days: 'days',
+        juz: 'juz\'',
+        noData: 'No submissions yet. Be the first!',
+        gradeLabel: 'Grade',
+        demoNotice: '⚡ Demo data — connect your API to see live results',
+      },
+      ar: {
+        dir: 'rtl',
+        appTitle: 'جدول المحاسبة',
+        appSubtitle: 'مدارس الرواد العالمية — القسم البريطاني',
+        tabOverall: 'الترتيب العام',
+        tabWeekly: 'الأسبوعي',
+        tabClasses: 'الصفوف',
+        tabAchievements: 'الإنجازات',
+        liveLabel: 'مباشر',
+        weekLabel: 'الأسبوع',
+        weekDates: ['١٨ – ٢٦ فبراير', '٢٧ فبراير – ٥ مارس', '٦ – ١٢ مارس', '١٣ – ١٩ مارس'],
+        weekTitles: ['الانطلاقة', 'بناء الزخم', 'الصعود المستمر', 'الختام الكبير — العشر الأواخر'],
+        totalPoints: 'مجموع النقاط',
+        participants: 'المشاركون',
+        submissions: 'المشاركات',
+        avgDaily: 'المعدل اليومي',
+        topPerformers: 'المتصدرون',
+        fullRankings: 'الترتيب الكامل',
+        pts: 'نقطة',
+        rank: 'المرتبة',
+        showAll: 'عرض الكل',
+        showLess: 'عرض أقل',
+        submitEntry: 'سجّل إدخال اليوم',
+        lastUpdated: 'آخر تحديث',
+        loading: '...جارٍ تحميل لوحة الشرف',
+        fetchingData: 'جلب البيانات',
+        errorTitle: 'حدث خطأ ما',
+        retry: 'حاول مرة أخرى',
+        classRankings: 'ترتيب الصفوف',
+        classStudents: 'طلاب',
+        fajrChampions: 'أبطال الفجر',
+        fajrDesc: 'أكثر التزاما بصلاة الفجر',
+        quranStars: 'نجوم القرآن',
+        quranDesc: 'أكثر ختما للأجزاء',
+        qiyamHeroes: 'أبطال القيام',
+        qiyamDesc: 'أكثر التزاما بصلاة القيام',
+        consistency: 'ملوك الاستمرارية',
+        consistencyDesc: 'أكثر أيام التزام بالتسجيل',
+        days: 'يوم',
+        juz: 'جزء',
+        noData: 'لا توجد مشاركات بعد . كن الأول!',
+        gradeLabel: 'الصف',
+        demoNotice: '⚡ بيانات تجريبية — اربط الـ API لرؤية النتائج الحية',
+      }
+    };
+    
+    
+    // ═══════════════════════════════════════════
+    //  GRADE COLORS
+    // ═══════════════════════════════════════════
+    const gradeColors = {
+      '9':  { bg: 'from-emerald-500 to-teal-600', light: 'bg-emerald-50', medium: 'bg-emerald-100', text: 'text-emerald-700', border: 'border-emerald-300' },
+      '10': { bg: 'from-blue-500 to-indigo-600', light: 'bg-blue-50', medium: 'bg-blue-100', text: 'text-blue-700', border: 'border-blue-300' },
+      '11': { bg: 'from-violet-500 to-purple-600', light: 'bg-violet-50', medium: 'bg-violet-100', text: 'text-violet-700', border: 'border-violet-300' },
+      '12': { bg: 'from-amber-500 to-orange-600', light: 'bg-amber-50', medium: 'bg-amber-100', text: 'text-amber-700', border: 'border-amber-300' },
+    };
+    const getGradeColor = (grade) => {
+      const g = String(grade).replace(/[^0-9]/g, '').slice(0, 2);
+      return gradeColors[g] || { bg: 'from-slate-500 to-slate-600', light: 'bg-slate-50', medium: 'bg-slate-100', text: 'text-slate-700', border: 'border-slate-300' };
+    };
+    
+    
+    // ═══════════════════════════════════════════
+    //  ICON COMPONENT
+    // ═══════════════════════════════════════════
+    const Icon = ({ name, className }) => {
+      const ref = useRef(null);
+      useEffect(() => {
+        if (ref.current && lucide.icons[name]) {
+          ref.current.innerHTML = '';
+          const icon = lucide.createElement(lucide.icons[name]);
+          icon.setAttribute('class', className || 'w-5 h-5');
+          ref.current.appendChild(icon);
+        }
+      }, [name, className]);
+      return <span ref={ref} className="inline-flex items-center justify-center" />;
+    };
+    
+    
+    // ═══════════════════════════════════════════
+    //  SHARED COMPONENTS
+    // ═══════════════════════════════════════════
+    const RankBadge = ({ rank }) => {
+      if (rank === 1) return (
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-500 flex items-center justify-center shadow-lg shadow-yellow-400/40">
+          <Icon name="Crown" className="w-5 h-5 text-yellow-900" />
+        </div>
+      );
+      if (rank === 2) return (
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-slate-400 flex items-center justify-center shadow-md">
+          <Icon name="Medal" className="w-5 h-5 text-slate-600" />
+        </div>
+      );
+      if (rank === 3) return (
+        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-amber-600 via-amber-700 to-orange-800 flex items-center justify-center shadow-md">
+          <Icon name="Award" className="w-5 h-5 text-amber-200" />
+        </div>
+      );
+      return (
+        <div className="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center">
+          <span className="text-sm font-bold text-slate-200">{rank}</span>
+        </div>
+      );
+    };
+    
+    const GradeBadge = ({ grade, section }) => {
+      const colors = getGradeColor(grade);
+      const label = section ? `${grade}${section}` : grade;
+      return <span className={`px-2 py-0.5 text-xs rounded-full font-semibold ${colors.medium} ${colors.text}`}>{label}</span>;
+    };
+    
+    const Podium = ({ data, t }) => {
+      const [first, second, third] = [data?.[0], data?.[1], data?.[2]];
+      if (!first) return <div className="text-center text-slate-400 py-8">{t.noData}</div>;
+      const pts = (s) => s?.totalPoints ?? s?.points ?? 0;
+      const getName = (s) => s?.name?.split(' ').slice(0, 2).join(' ') || '';
+      
+      return (
+        <div className="relative h-56 flex items-end justify-center gap-2 mb-4">
+          {second && (
+            <div className="flex flex-col items-center">
+              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-slate-200 via-slate-300 to-slate-400 flex items-center justify-center mb-1.5 shadow-xl border-4 border-white">
+                <span className="text-lg font-black text-slate-700">2</span>
+              </div>
+              <p className="text-xs font-semibold text-slate-800 text-center max-w-20 truncate font-arabic">{getName(second)}</p>
+              {second.grade && <GradeBadge grade={second.grade} section={second.section} />}
+              <div className="mt-2 w-20 bg-gradient-to-t from-slate-300 to-slate-200 rounded-t-lg flex flex-col items-center justify-end pb-2" style={{height:'80px'}}>
+                <span className="text-lg font-black text-slate-700">{pts(second)}</span>
+                <span className="text-xs text-slate-500">{t.pts}</span>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col items-center">
+            <div className="relative">
+              <div className="absolute -top-5 left-1/2 -translate-x-1/2 animate-float">
+                <Icon name="Crown" className="w-6 h-6 text-yellow-500" />
+              </div>
+              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-yellow-300 via-yellow-400 to-amber-500 flex items-center justify-center mb-1.5 shadow-2xl border-4 border-white ring-4 ring-yellow-300/50">
+                <span className="text-xl font-black text-yellow-900">1</span>
+              </div>
+            </div>
+            <p className="text-sm font-bold text-slate-800 text-center max-w-24 truncate font-arabic">{getName(first)}</p>
+            {first.grade && <GradeBadge grade={first.grade} section={first.section} />}
+            <div className="mt-2 w-24 bg-gradient-to-t from-yellow-400 to-yellow-300 rounded-t-lg flex flex-col items-center justify-end pb-2 shadow-lg" style={{height:'100px'}}>
+              <span className="text-xl font-black text-yellow-800">{pts(first)}</span>
+              <span className="text-xs text-yellow-700">{t.pts}</span>
+            </div>
+          </div>
+          {third && (
+            <div className="flex flex-col items-center">
+              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-600 via-amber-700 to-orange-800 flex items-center justify-center mb-1.5 shadow-xl border-4 border-white">
+                <span className="text-base font-black text-amber-200">3</span>
+              </div>
+              <p className="text-xs font-semibold text-slate-800 text-center max-w-16 truncate font-arabic">{getName(third)}</p>
+              {third.grade && <GradeBadge grade={third.grade} section={third.section} />}
+              <div className="mt-2 w-16 bg-gradient-to-t from-amber-600 to-amber-500 rounded-t-lg flex flex-col items-center justify-end pb-2" style={{height:'60px'}}>
+                <span className="text-base font-black text-amber-100">{pts(third)}</span>
+                <span className="text-xs text-amber-200">{t.pts}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    };
+    
+    const StudentRow = ({ student, maxPoints, t }) => {
+      const colors = getGradeColor(student.grade);
+      const points = student.totalPoints ?? student.points ?? 0;
+      const barWidth = maxPoints > 0 ? (points / maxPoints) * 100 : 0;
+      return (
+        <div className="group flex items-center gap-3 p-3 rounded-xl bg-white hover:bg-slate-50 transition-all border border-slate-100 hover:border-slate-200 hover:shadow-md">
+          <RankBadge rank={student.rank} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <h3 className="font-semibold text-slate-800 truncate text-sm font-arabic">{student.name}</h3>
+              <GradeBadge grade={student.grade} section={student.section} />
+            </div>
+            <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div className={`h-full bg-gradient-to-r ${colors.bg} rounded-full transition-all duration-500`} style={{width:`${barWidth}%`}} />
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-lg font-black text-slate-800">{points}</p>
+            <p className="text-xs text-slate-400">{t.pts}</p>
+          </div>
+        </div>
+      );
+    };
+    
+    const ClassCard = ({ cls, rank, maxPoints, t }) => {
+      const grade = cls.name.replace(/[^0-9]/g, '').slice(0, 2);
+      const colors = getGradeColor(grade);
+      const pct = maxPoints > 0 ? (cls.points / maxPoints) * 100 : 0;
+      return (
+        <div className={`relative overflow-hidden rounded-xl p-3 ${colors.light} border-2 ${colors.border} transition-all hover:scale-[1.01] hover:shadow-md`}>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${colors.bg} flex items-center justify-center shadow-md`}>
+                <span className="text-white font-black text-sm">{rank}</span>
+              </div>
+              <div>
+                <h3 className={`font-bold text-sm ${colors.text}`}>{cls.name}</h3>
+                <p className="text-xs text-slate-500">{cls.students} {t.classStudents}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className={`text-xl font-black ${colors.text}`}>{cls.points}</p>
+              <p className="text-xs text-slate-500">{t.pts}</p>
+            </div>
+          </div>
+          <div className="h-2 bg-white/70 rounded-full overflow-hidden">
+            <div className={`h-full bg-gradient-to-r ${colors.bg} rounded-full transition-all duration-700`} style={{width:`${pct}%`}} />
+          </div>
+        </div>
+      );
+    };
+    
+    
+    
+    // ═══════════════════════════════════════════
+    //  LOADING & ERROR SCREENS
+    // ═══════════════════════════════════════════
+    const LoadingScreen = ({ t }) => (
+      <div className="min-h-screen bg-gradient-to-br from-[#0a1628] via-[#0d2847] to-[#1D5394] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-gradient-to-r from-yellow-400 to-amber-500 flex items-center justify-center animate-pulse-slow">
+            <Icon name="Moon" className="w-8 h-8 text-yellow-900" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">{t.loading}</h2>
+          <p className="text-white/60 text-sm">{t.fetchingData}</p>
+        </div>
+      </div>
+    );
+    
+    const ErrorScreen = ({ error, onRetry, t }) => (
+      <div className="min-h-screen bg-gradient-to-br from-[#0a1628] via-[#0d2847] to-[#1D5394] flex items-center justify-center p-4">
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-500/20 flex items-center justify-center">
+            <Icon name="AlertCircle" className="w-8 h-8 text-red-400" />
+          </div>
+          <h2 className="text-xl font-bold text-white mb-2">{t.errorTitle}</h2>
+          <p className="text-white/60 text-sm mb-4">{error}</p>
+          <button onClick={onRetry} className="px-6 py-2 bg-amber-500 text-amber-900 rounded-lg font-semibold hover:bg-amber-400 transition">{t.retry}</button>
+        </div>
+      </div>
+    );
+    
+    
+    // ═══════════════════════════════════════════
+    //  ERROR BOUNDARY
+    // ═══════════════════════════════════════════
+    class ErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { hasError: false, error: null }; }
+      static getDerivedStateFromError(error) { return { hasError: true, error }; }
+      componentDidCatch(error, info) { console.error('React Error:', error, info); }
+      render() {
+        if (this.state.hasError) {
+          return React.createElement('div', {
+            style: { padding: '40px', textAlign: 'center', fontFamily: 'sans-serif' }
+          },
+            React.createElement('h2', { style: { color: '#e53e3e' } }, '⚠️ Display Error'),
+            React.createElement('p', { style: { color: '#666' } }, String(this.state.error?.message || 'Unknown error')),
+            React.createElement('pre', { 
+              style: { background: '#f5f5f5', padding: '12px', borderRadius: '8px', fontSize: '12px', textAlign: 'left', maxWidth: '600px', margin: '16px auto', overflow: 'auto' }
+            }, String(this.state.error?.stack || '')),
+            React.createElement('button', {
+              onClick: () => { this.setState({ hasError: false, error: null }); window.location.reload(); },
+              style: { padding: '8px 24px', background: '#1D5394', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', marginTop: '12px' }
+            }, 'Reload')
+          );
+        }
+        return this.props.children;
+      }
+    }
+
+
+    // ═══════════════════════════════════════════
+    //  MAIN APP
+    // ═══════════════════════════════════════════
+    function App() {
+      const [lang, setLang] = useState('ar');
+      const [activeTab, setActiveTab] = useState('overall');
+      const [data, setData] = useState(null);
+      const [loading, setLoading] = useState(true);
+      const [error, setError] = useState(null);
+      const [selectedWeek, setSelectedWeek] = useState(1);
+      const [showAllOverall, setShowAllOverall] = useState(false);
+      const [showAllWeekly, setShowAllWeekly] = useState(false);
+      const [isDemo, setIsDemo] = useState(false);
+      
+      const t = T[lang];
+      
+      const fetchData = async () => {
+        try {
+          setLoading(true);
+          setError(null);
+          
+          if (!CONFIG.API_URL) {
+            await new Promise(r => setTimeout(r, 800));
+            setData(DEMO_DATA);
+            setIsDemo(true);
+          } else {
+            console.log('Fetching from:', CONFIG.API_URL);
+            const response = await fetch(CONFIG.API_URL);
+            console.log('Response status:', response.status);
+            const text = await response.text();
+            console.log('Raw response:', text.substring(0, 500));
+            
+            let json;
+            try { json = JSON.parse(text); } catch(e) {
+              throw new Error('API did not return valid JSON. Got: ' + text.substring(0, 200));
+            }
+            
+            if (json.error) throw new Error(json.error);
+            
+            // Normalize API response (handle old/new field names)
+            const normalized = {
+              students: json.students || [],
+              grades: json.grades || json.halls || [],
+              stats: json.stats || { points: 0, participants: 0, submissions: 0 },
+              currentWeek: json.currentWeek || 1,
+              maxDailyPoints: json.maxDailyPoints || MAX_DAILY_POINTS || 114,
+              lastUpdated: json.lastUpdated || new Date().toISOString(),
+            };
+            console.log('Normalized data:', normalized.students.length, 'students,', normalized.grades.length, 'classes');
+            
+            setData(normalized);
+            setIsDemo(false);
+            if (normalized.currentWeek) setSelectedWeek(normalized.currentWeek);
+          }
+        } catch (err) {
+          console.error('Fetch error:', err);
+          setError(err.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      useEffect(() => { fetchData(); }, []);
+      
+      // Update dir on lang change
+      useEffect(() => {
+        document.documentElement.setAttribute('dir', t.dir);
+        document.documentElement.setAttribute('lang', lang);
+        document.body.setAttribute('dir', t.dir);
+      }, [lang]);
+      
+      if (loading) return <LoadingScreen t={t} />;
+      if (error) return <ErrorScreen error={error} onRetry={fetchData} t={t} />;
+      
+      const students = data?.students || [];
+      const grades = data?.grades || data?.halls || [];
+      const stats = data?.stats || { points: 0, participants: 0, submissions: 0 };
+      const currentWeek = data?.currentWeek || 1;
+      
+      // Weekly filtered students
+      const weeklyStudents = useMemo(() => {
+        return students
+          .map(s => ({
+            ...s,
+            totalPoints: s.weeks?.[selectedWeek] || 0,
+          }))
+          .filter(s => s.totalPoints > 0)
+          .sort((a, b) => b.totalPoints - a.totalPoints)
+          .map((s, i) => ({ ...s, rank: i + 1 }));
+      }, [students, selectedWeek]);
+      
+      const maxOverall = students[0]?.totalPoints || 1;
+      const maxWeekly = weeklyStudents[0]?.totalPoints || 1;
+      const maxClassPts = grades[0]?.points || 1;
+      const avgDaily = stats.submissions > 0 ? Math.round(stats.points / stats.submissions) : 0;
+      
+      const tabs = [
+        { id: 'overall', label: t.tabOverall, icon: 'Trophy' },
+        { id: 'weekly', label: t.tabWeekly, icon: 'Calendar' },
+        { id: 'classes', label: t.tabClasses, icon: 'Users' },
+      ];
+      
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-amber-50/20 pb-24">
+          
+          {/* ═══ HEADER ═══ */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#0a1628] via-[#0d2847] to-[#1D5394] text-white islamic-pattern stars-bg">
+            {/* Decorative elements */}
+            <div className="absolute top-4 right-8 w-12 h-12 rounded-full" style={{boxShadow: '-8px -3px 0 0 #FFDD71', opacity: 0.7}} />
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-transparent via-amber-400 to-transparent" />
+            
+            <div className="relative max-w-4xl mx-auto px-4 py-6">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-white/10 rounded-xl backdrop-blur-sm border border-white/10">
+                    <Icon name="Moon" className="w-7 h-7 text-amber-300" />
+                  </div>
+                  <div>
+                    <p className="text-xs text-amber-300/80 uppercase tracking-wider font-semibold">{t.appSubtitle}</p>
+                    <h1 className={`text-2xl font-black tracking-tight ${lang === 'ar' ? 'font-arabic' : ''}`}>{t.appTitle}</h1>
+                  </div>
+                </div>
+                
+                {/* Language Toggle */}
+                <button
+                  onClick={() => setLang(lang === 'en' ? 'ar' : 'en')}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 border border-white/20 hover:bg-white/20 transition-all text-sm font-semibold"
+                >
+                  <Icon name="Globe" className="w-4 h-4" />
+                  <span>{lang === 'en' ? 'عربي' : 'EN'}</span>
+                </button>
+              </div>
+              
+              {/* Stats bar */}
+              <div className="grid grid-cols-4 gap-2">
+                {[
+                  { label: t.totalPoints, value: (stats.points || 0).toLocaleString(), icon: 'Flame' },
+                  { label: t.participants, value: stats.participants || 0, icon: 'Users' },
+                  { label: t.submissions, value: stats.submissions || 0, icon: 'CheckCircle' },
+                  { label: t.avgDaily, value: avgDaily || 0, icon: 'TrendingUp' },
+                ].map((s, i) => (
+                  <div key={i} className="bg-white/8 backdrop-blur-sm rounded-xl p-2.5 text-center border border-white/10">
+                    <p className="text-xl font-black text-white">{s.value}</p>
+                    <p className="text-xs text-white/50">{s.label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          
+          {/* Demo notice */}
+          {isDemo && (
+            <div className="bg-amber-50 border-b border-amber-200 py-2 px-4 text-center">
+              <p className="text-amber-700 text-sm font-medium">{t.demoNotice}</p>
+            </div>
+          )}
+          
+          {/* ═══ NAVIGATION ═══ */}
+          <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-lg border-b border-slate-200 shadow-sm">
+            <div className="max-w-4xl mx-auto px-4">
+              <div className="flex gap-1 py-2 overflow-x-auto scrollbar-hide">
+                {tabs.map(tab => (
+                  <button key={tab.id} onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold text-sm transition-all whitespace-nowrap ${
+                      activeTab === tab.id
+                        ? 'bg-[#1D5394] text-white shadow-lg shadow-blue-600/30'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}>
+                    <Icon name={tab.icon} className="w-4 h-4" />
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          
+          {/* ═══ CONTENT ═══ */}
+          <div className="max-w-4xl mx-auto px-4 py-6">
+            
+            {/* ── OVERALL TAB ── */}
+            {activeTab === 'overall' && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl shadow-xl p-5 border border-slate-100">
+                  <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                    <Icon name="Crown" className="w-5 h-5 text-yellow-500" />
+                    <span>{t.topPerformers}</span>
+                  </h3>
+                  <Podium data={students} t={t} />
+                </div>
+                
+                <div className="bg-white rounded-2xl shadow-xl p-5 border border-slate-100">
+                  <h3 className="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <Icon name="Star" className="w-5 h-5 text-[#1D5394]" />
+                    <span>{t.fullRankings}</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {(showAllOverall ? students : students.slice(0, 15)).map((s, i) => (
+                      <StudentRow key={s.id} student={s} maxPoints={maxOverall} t={t} />
+                    ))}
+                  </div>
+                  {students.length === 0 && <p className="text-center text-slate-400 py-8">{t.noData}</p>}
+                  {students.length > 15 && (
+                    <button onClick={() => setShowAllOverall(!showAllOverall)}
+                      className="mt-4 w-full py-2 bg-blue-50 hover:bg-blue-100 text-[#1D5394] font-semibold rounded-lg transition">
+                      {showAllOverall ? t.showLess : `${t.showAll} (${students.length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {/* ── WEEKLY TAB ── */}
+            {activeTab === 'weekly' && (
+              <div className="space-y-6">
+                {/* Week selector */}
+                <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+                  {CONFIG.WEEKS.map((w) => (
+                    <button key={w.num} onClick={() => { setSelectedWeek(w.num); setShowAllWeekly(false); }}
+                      className={`flex-shrink-0 px-4 py-3 rounded-xl font-semibold text-sm transition-all border-2 ${
+                        selectedWeek === w.num
+                          ? 'bg-[#1D5394] text-white border-[#1D5394] shadow-lg'
+                          : 'bg-white text-slate-600 border-slate-200 hover:border-[#1D5394]/30'
+                      }`}>
+                      <div>{t.weekLabel} {w.num}</div>
+                      <div className={`text-xs mt-0.5 ${selectedWeek === w.num ? 'text-white/70' : 'text-slate-400'}`}>
+                        {t.weekDates[w.num - 1]}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+                
+                {/* Week header */}
+                <div className="bg-gradient-to-r from-[#1D5394] to-[#0d2847] rounded-2xl p-5 text-white animate-shimmer">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-white/20 rounded-xl">
+                        <Icon name="Calendar" className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-bold">{t.weekLabel} {selectedWeek}</h2>
+                        <p className="text-white/70 text-sm">{t.weekTitles[selectedWeek - 1]}</p>
+                      </div>
+                    </div>
+                    {selectedWeek === currentWeek && (
+                      <div className="px-3 py-1 bg-amber-400/20 border border-amber-400/30 rounded-full text-sm font-bold text-amber-300">
+                        🔥 {t.liveLabel}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                
+                {weeklyStudents.length > 0 && (
+                  <div className="bg-white rounded-2xl shadow-xl p-5 border border-slate-100">
+                    <h3 className="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                      <Icon name="Crown" className="w-5 h-5 text-yellow-500" />
+                      <span>{t.topPerformers}</span>
+                    </h3>
+                    <Podium data={weeklyStudents} t={t} />
+                  </div>
+                )}
+                
+                <div className="bg-white rounded-2xl shadow-xl p-5 border border-slate-100">
+                  <h3 className="text-base font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <Icon name="Star" className="w-5 h-5 text-[#1D5394]" />
+                    <span>{t.fullRankings}</span>
+                  </h3>
+                  <div className="space-y-2">
+                    {(showAllWeekly ? weeklyStudents : weeklyStudents.slice(0, 15)).map((s, i) => (
+                      <StudentRow key={s.id} student={s} maxPoints={maxWeekly} t={t} />
+                    ))}
+                  </div>
+                  {weeklyStudents.length === 0 && <p className="text-center text-slate-400 py-8">{t.noData}</p>}
+                  {weeklyStudents.length > 15 && (
+                    <button onClick={() => setShowAllWeekly(!showAllWeekly)}
+                      className="mt-4 w-full py-2 bg-blue-50 hover:bg-blue-100 text-[#1D5394] font-semibold rounded-lg transition">
+                      {showAllWeekly ? t.showLess : `${t.showAll} (${weeklyStudents.length})`}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            
+            {/* ── CLASSES TAB ── */}
+            {activeTab === 'classes' && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-2xl shadow-xl p-5 border border-slate-100">
+                  <h2 className="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <Icon name="Trophy" className="w-5 h-5 text-yellow-500" />
+                    <span>{t.classRankings}</span>
+                  </h2>
+                  <div className="grid gap-2">
+                    {grades.map((cls, i) => (
+                      <ClassCard key={cls.name} cls={cls} rank={i + 1} maxPoints={maxClassPts} t={t} />
+                    ))}
+                  </div>
+                  {grades.length === 0 && <p className="text-center text-slate-400 py-8">{t.noData}</p>}
+                </div>
+                
+                {/* Grade groupings */}
+                <div className="grid md:grid-cols-2 gap-4">
+                  {['9', '10', '11', '12'].map(g => {
+                    const colors = getGradeColor(g);
+                    const classesInGrade = grades.filter(c => c.name.startsWith(g));
+                    if (classesInGrade.length === 0) return null;
+                    return (
+                      <div key={g} className={`${colors.light} rounded-2xl shadow-xl p-5 border-2 ${colors.border}`}>
+                        <h3 className={`text-base font-bold ${colors.text} mb-3`}>{t.gradeLabel} {g}</h3>
+                        <div className="space-y-2">
+                          {classesInGrade.map((cls, i) => (
+                            <div key={cls.name} className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-slate-100">
+                              <div className="flex items-center gap-2">
+                                <span className={`w-7 h-7 rounded-lg bg-gradient-to-br ${colors.bg} flex items-center justify-center font-bold text-white text-sm shadow`}>{i + 1}</span>
+                                <span className="font-semibold text-slate-700">{cls.name}</span>
+                              </div>
+                              <span className={`font-black ${colors.text}`}>{cls.points} {t.pts}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            
+          </div>
+          
+          {/* ═══ FOOTER ═══ */}
+          <div className="bg-[#0a1628] text-slate-300 py-6 mt-8">
+            <div className="max-w-4xl mx-auto px-4 text-center">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <Icon name="Moon" className="w-4 h-4 text-amber-400" />
+                <span className="font-semibold text-white font-amiri text-lg">جدول المحاسبة اليومي</span>
+              </div>
+              <p className="text-xs text-slate-500">Al-Rowad International Schools — British Section</p>
+              <p className="text-xs text-slate-600 mt-1">{t.lastUpdated}: {data?.lastUpdated ? new Date(data.lastUpdated).toLocaleString(lang === 'ar' ? 'ar-SA' : 'en-US') : '—'}</p>
+            </div>
+          </div>
+          
+          {/* ═══ SUBMIT BUTTON ═══ */}
+          {CONFIG.FORM_URL && (
+            <a href={CONFIG.FORM_URL} target="_blank" rel="noopener noreferrer"
+              className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-amber-400 to-yellow-500 text-amber-900 font-bold rounded-full shadow-lg shadow-amber-400/40 hover:shadow-xl hover:scale-105 transition-all">
+              <Icon name="PenLine" className="w-5 h-5" />
+              <span>{t.submitEntry}</span>
+              <Icon name="ExternalLink" className="w-4 h-4" />
+            </a>
+          )}
+        </div>
+      );
+    }
+    
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ErrorBoundary><App /></ErrorBoundary>);
+  </script>
+</body>
+</html>
